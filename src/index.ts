@@ -147,8 +147,8 @@ app.get('/', (c) => {
         <div class="space-y-2 bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
           <h3 class="font-bold text-slate-900 text-sm mb-2">วิธีตอบแบบสอบถาม</h3>
           <ol class="list-decimal list-inside space-y-1.5 text-slate-600 leading-relaxed">
-            <li>การปฏิบัติงานตามหน้าที่และอำนาจแต่ละข้อตามข้อเท็จจริงของหน่วยงานในช่วงที่ผ่านมา แล้วเลือก<span class="font-semibold text-slate-800">“มี”</span> หรือ <span class="font-semibold text-slate-800">“ไม่มี”</span></li>
-            <li>หากมีปัญหาอุปสรรค โปรดระบุโดยสังเขป และให้ความเห็นว่า <span class="font-semibold text-slate-800">“ควรคงไว้ ไม่ควรคงไว้ หรือต้องปรับปรุงแก้ไข”</span></li>
+            <li>พิจารณาการปฏิบัติงานตามหน้าที่และอำนาจแต่ละข้อตามข้อเท็จจริงของหน่วยงานในช่วงที่ผ่านมา แล้วเลือก<span class="font-semibold text-slate-800">“มี”</span> หรือ <span class="font-semibold text-slate-800">“ไม่มี”</span> <span class="text-rose-600 font-medium">(หากเลือก “ไม่มี” ต้องระบุปัญหา/อุปสรรค)</span></li>
+            <li>ให้ความเห็นว่า <span class="font-semibold text-slate-800">“ควรคงไว้ ควรปรับปรุง/แก้ไข หรือไม่ควรคงไว้”</span> <span class="text-rose-600 font-medium">(หากเลือก “ควรปรับปรุง/แก้ไข” หรือ “ไม่ควรคงไว้” ต้องระบุข้อเสนอแนะเพิ่มเติม)</span></li>
             <li><span class="font-semibold text-slate-800">ส่วนที่ 2:</span> ให้แสดงความคิดเห็นเกี่ยวกับหน้าที่และอำนาจที่เห็นว่าควรแก้ไขปรับปรุงหรือกำหนดเพิ่มเติม พร้อมเหตุผลและรายละเอียดโดยสังเขป</li>
             <li>แบบสอบถามนี้จัดทำเพื่อเป็นข้อมูลประกอบการพิจารณาทบทวนโครงสร้างการแบ่งส่วนราชการภายในของสตง.เท่านั้น<span class="text-rose-600 font-medium">มิใช่การประเมินผลการปฏิบัติงานแต่อย่างใด</span></li>
           </ol>
@@ -202,7 +202,7 @@ app.get('/', (c) => {
         <section class="space-y-4">
           <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
             <h3 class="text-lg font-bold text-slate-900">ส่วนที่ 1: ทบทวนหน้าที่และอำนาจที่กำหนดไว้ในปัจจุบัน</h3>
-            <p class="text-xs text-slate-500 mt-1">พิจารณาข้อเท็จจริงจากการปฏิบัติงาน ปัญหาอุปสรรค และแสดงความเห็น <span class="text-rose-500 font-medium"> (จำเป็นต้องเลือกตอบตามหัวข้อ "การดำเนินการ" และ "ความเห็น" ทุกข้อ)</span></p>
+            <p class="text-xs text-slate-500 mt-1">พิจารณาข้อเท็จจริงจากการปฏิบัติงาน ปัญหาอุปสรรค และแสดงความเห็น <span class="text-rose-500 font-medium">(จำเป็นต้องเลือกตอบตามหัวข้อ "การดำเนินการ" และ "ความเห็น" ทุกข้อ)</span> <span class="text-rose-600 font-medium">หากเลือก "ไม่มี" ต้องระบุปัญหา/อุปสรรค และหากเลือก "ควรปรับปรุง/แก้ไข" หรือ "ไม่ควรคงไว้" ต้องระบุข้อเสนอแนะเพิ่มเติม</span></p>
           </div>
           <div id="mandatesListContainer" class="space-y-4"></div>
         </section>
@@ -337,6 +337,80 @@ app.get('/', (c) => {
       }
     });
 
+    // =====================================================================
+    // กฎการบังคับกรอกของส่วนที่ 1
+    //   - เลือก "ไม่มี"                        -> ต้องกรอกปัญหา/อุปสรรค
+    //   - เลือก "ควรปรับปรุง/แก้ไข" หรือ "ไม่ควรคงไว้" -> ต้องกรอกข้อเสนอแนะเพิ่มเติม
+    // =====================================================================
+    const KEEP_STATUS_REQUIRE_SUGGESTION = ['ควรปรับปรุง/แก้ไข', 'ไม่ควรคงไว้'];
+
+    function getCardState(card) {
+      const actionRadio = card.querySelector('input[type="radio"]:checked');
+      const keepSelect = card.querySelector('.keep-select');
+      const problemsInput = card.querySelector('.problems-input');
+      const suggestionInput = card.querySelector('.suggestion-input');
+
+      return {
+        hasAction: actionRadio ? actionRadio.value : '',
+        keepStatus: keepSelect ? keepSelect.value : '',
+        problems: problemsInput ? problemsInput.value.trim() : '',
+        suggestion: suggestionInput ? suggestionInput.value.trim() : '',
+        problemsInput: problemsInput,
+        suggestionInput: suggestionInput
+      };
+    }
+
+    function isProblemsRequired(state) {
+      return state.hasAction === 'ไม่มี';
+    }
+
+    function isSuggestionRequired(state) {
+      return KEEP_STATUS_REQUIRE_SUGGESTION.indexOf(state.keepStatus) !== -1;
+    }
+
+    // อัปเดตดอกจัน / คำว่า (ถ้ามี) ตามตัวเลือกปัจจุบัน
+    function syncCardRequirementUI(card) {
+      const state = getCardState(card);
+
+      const problemsRequired = isProblemsRequired(state);
+      const suggestionRequired = isSuggestionRequired(state);
+
+      const problemsLabel = card.querySelector('.problems-label');
+      const problemsOptional = card.querySelector('.problems-optional');
+      const problemsStar = card.querySelector('.problems-required');
+      if (problemsLabel && problemsOptional && problemsStar) {
+        problemsOptional.classList.toggle('hidden', problemsRequired);
+        problemsStar.classList.toggle('hidden', !problemsRequired);
+      }
+
+      const suggestionLabel = card.querySelector('.suggestion-label');
+      const suggestionOptional = card.querySelector('.suggestion-optional');
+      const suggestionStar = card.querySelector('.suggestion-required');
+      if (suggestionLabel && suggestionOptional && suggestionStar) {
+        suggestionOptional.classList.toggle('hidden', suggestionRequired);
+        suggestionStar.classList.toggle('hidden', !suggestionRequired);
+      }
+
+      // ถ้าเลิกบังคับแล้ว ให้ล้างสถานะ error ที่ค้างอยู่ทิ้ง
+      if (!problemsRequired && state.problemsInput) {
+        state.problemsInput.classList.remove('border-rose-500', 'bg-rose-50/20');
+      }
+      if (!suggestionRequired && state.suggestionInput) {
+        state.suggestionInput.classList.remove('border-rose-500', 'bg-rose-50/20');
+      }
+    }
+
+    function attachCardRequirementListeners(card) {
+      card.querySelectorAll('input[type="radio"]').forEach(function(radio) {
+        radio.addEventListener('change', function() { syncCardRequirementUI(card); });
+      });
+
+      const keepSelect = card.querySelector('.keep-select');
+      if (keepSelect) {
+        keepSelect.addEventListener('change', function() { syncCardRequirementUI(card); });
+      }
+    }
+
     async function selectDepartment(deptId, deptName) {
       currentDeptId = deptId;
       deptSearchInput.value = '[' + deptId + '] ' + deptName;
@@ -391,7 +465,7 @@ app.get('/', (c) => {
               '</div>' +
               '<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">' +
                 '<div class="flex items-center gap-3">' +
-                  '<span class="text-xs font-semibold text-slate-600">หน่วยงานมีการดำเนินงานตามภารกิจนี้หรือไม่: <span class="text-rose-500">*</span></span>' +
+                  '<span class="text-xs font-semibold text-slate-600">ที่ผ่านมา หน่วยงานมีการดำเนินการตามภารกิจนี้หรือไม่: <span class="text-rose-500">*</span></span>' +
                   '<label class="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer"><input type="radio" name="action_' + m.id + '" value="มี" class="text-blue-600" /> มี</label>' +
                   '<label class="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer"><input type="radio" name="action_' + m.id + '" value="ไม่มี" class="text-blue-600" /> ไม่มี</label>' +
                 '</div>' +
@@ -399,24 +473,26 @@ app.get('/', (c) => {
                   '<span class="text-xs font-semibold text-slate-600">ความเห็นต่อความเหมาะสมของภารกิจนี้: <span class="text-rose-500">*</span></span>' +
                   '<select class="p-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-1 focus:ring-blue-500 w-full md:w-48 keep-select">' +
                     '<option value="">-- โปรดเลือก --</option>' +
-                    '<option value="คงไว้">คงไว้</option>' +
-                    '<option value="ปรับปรุง/แก้ไข">ปรับปรุง/แก้ไข</option>' +
+                    '<option value="ควรคงไว้">ควรคงไว้</option>' +
+                    '<option value="ควรปรับปรุง/แก้ไข">ควรปรับปรุง/แก้ไข</option>' +
                     '<option value="ไม่ควรคงไว้">ไม่ควรคงไว้</option>' +
                   '</select>' +
                 '</div>' +
               '</div>' +
               '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
                 '<div>' +
-                  '<label class="block text-xs font-semibold text-slate-600 mb-1">ปัญหา / อุปสรรคในการปฏิบัติงานตามภารกิจนี้ (ถ้ามี)</label>' +
-                  '<textarea maxlength="3000" rows="3" class="w-full p-2.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="ระบุปัญหาหรืออุปสรรค..."></textarea>' +
+                  '<label class="block text-xs font-semibold text-slate-600 mb-1 problems-label">ปัญหา / อุปสรรคในการปฏิบัติงานตามภารกิจนี้ <span class="problems-optional">(ถ้ามี)</span><span class="problems-required text-rose-500 hidden">*</span></label>' +
+                  '<textarea maxlength="3000" rows="3" class="w-full p-2.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none problems-input" placeholder="ระบุปัญหาหรืออุปสรรค..."></textarea>' +
                 '</div>' +
                 '<div>' +
-                  '<label class="block text-xs font-semibold text-slate-600 mb-1">ข้อเสนอแนะเพิ่มเติม (ถ้ามี)</label>' +
-                  '<textarea maxlength="3000" rows="3" class="w-full p-2.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="ระบุข้อเสนอแนะเพิ่มเติม..."></textarea>' +
+                  '<label class="block text-xs font-semibold text-slate-600 mb-1 suggestion-label">ข้อเสนอแนะเพิ่มเติม <span class="suggestion-optional">(ถ้ามี)</span><span class="suggestion-required text-rose-500 hidden">*</span></label>' +
+                  '<textarea maxlength="3000" rows="3" class="w-full p-2.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none suggestion-input" placeholder="ระบุข้อเสนอแนะเพิ่มเติม..."></textarea>' +
                 '</div>' +
               '</div>';
 
             mandatesListContainer.appendChild(card);
+            attachCardRequirementListeners(card);
+            syncCardRequirementUI(card);
           });
 
           proposalsContainer.innerHTML = '';
@@ -461,26 +537,70 @@ app.get('/', (c) => {
     async function submitSurvey() {
       // 1. Validation ส่วนที่ 1
       const cards = mandatesListContainer.querySelectorAll('.mandate-card');
-      let isValid = true;
       let firstErrorCard = null;
+      let firstErrorMessage = '';
 
       cards.forEach(function(c) {
-        const actionRadio = c.querySelector('input[type="radio"]:checked');
-        const keepSelect = c.querySelector('.keep-select');
         c.classList.remove('border-rose-500', 'bg-rose-50/20');
+        const state = getCardState(c);
 
-        if (!actionRadio || !keepSelect.value) {
-          isValid = false;
+        if (state.problemsInput) state.problemsInput.classList.remove('border-rose-500', 'bg-rose-50/20');
+        if (state.suggestionInput) state.suggestionInput.classList.remove('border-rose-500', 'bg-rose-50/20');
+
+        const itemOrder = c.querySelector('span') ? c.querySelector('span').textContent.trim() : '?';
+
+        if (!state.hasAction) {
           c.classList.add('border-rose-500', 'bg-rose-50/20');
           if (!firstErrorCard) {
             firstErrorCard = c;
+            firstErrorMessage = 'ข้อ ' + itemOrder + ': กรุณาเลือก "ที่ผ่านมา หน่วยงานมีการดำเนินการตามภารกิจนี้หรือไม่" (มี หรือ ไม่มี)';
           }
+          return;
+        }
+
+        if (!state.keepStatus) {
+          c.classList.add('border-rose-500', 'bg-rose-50/20');
+          if (!firstErrorCard) {
+            firstErrorCard = c;
+            firstErrorMessage = 'ข้อ ' + itemOrder + ': กรุณาเลือก "ความเห็นต่อความเหมาะสมของภารกิจนี้"';
+          }
+          return;
+        }
+
+        if (isProblemsRequired(state) && !state.problems) {
+          c.classList.add('border-rose-500', 'bg-rose-50/20');
+          if (state.problemsInput) state.problemsInput.classList.add('border-rose-500', 'bg-rose-50/20');
+          if (!firstErrorCard) {
+            firstErrorCard = c;
+            firstErrorMessage = 'ข้อ ' + itemOrder + ': เลือก "ไม่มี" ต้องระบุ "ปัญหา / อุปสรรคในการปฏิบัติงานตามภารกิจนี้"';
+          }
+          return;
+        }
+
+        if (isSuggestionRequired(state) && !state.suggestion) {
+          c.classList.add('border-rose-500', 'bg-rose-50/20');
+          if (state.suggestionInput) state.suggestionInput.classList.add('border-rose-500', 'bg-rose-50/20');
+          if (!firstErrorCard) {
+            firstErrorCard = c;
+            firstErrorMessage = 'ข้อ ' + itemOrder + ': เลือก "ความเห็น" ที่ต้องปรับปรุงหรือไม่ควรคงไว้ ต้องระบุ "ข้อเสนอแนะเพิ่มเติม"';
+          }
+          return;
         }
       });
 
-      if (!isValid) {
-        alert('กรุณาเลือก "การดำเนินงานตามภารกิจนี้หรือไม่" (มี หรือ ไม่มี) และ "ความเห็นต่อความเหมาะสมของภารกิจนี้" ให้ครบถ้วนทุกข้อ');
-        if (firstErrorCard) firstErrorCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (firstErrorCard) {
+        alert(firstErrorMessage);
+        firstErrorCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        const focusTarget = firstErrorCard.querySelector('.border-rose-500.problems-input, .border-rose-500.suggestion-input');
+        if (focusTarget) {
+          focusTarget.focus();
+        } else {
+          const radio = firstErrorCard.querySelector('input[type="radio"]');
+          const select = firstErrorCard.querySelector('.keep-select');
+          if (radio && !firstErrorCard.querySelector('input[type="radio"]:checked')) radio.focus();
+          else if (select && !select.value) select.focus();
+        }
         return;
       }
 
@@ -503,13 +623,12 @@ app.get('/', (c) => {
       // 4. Collect Data
       const responses = [];
       cards.forEach(function(c) {
-        const textareas = c.querySelectorAll('textarea');
         responses.push({
           mandateId: parseInt(c.dataset.mandateId, 10),
           hasAction: c.querySelector('input[type="radio"]:checked').value,
           keepStatus: c.querySelector('.keep-select').value,
-          problems: textareas[0].value.trim(),
-          suggestion: textareas[1].value.trim()
+          problems: c.querySelector('.problems-input').value.trim(),
+          suggestion: c.querySelector('.suggestion-input').value.trim()
         });
       });
 
@@ -847,6 +966,37 @@ app.post('/api/dept/:id/submit', async (c) => {
   if (!Array.isArray(responses) || responses.length === 0) {
     return c.json({ error: 'ไม่พบข้อมูลคำตอบ' }, 400);
   }
+
+  // Validation ส่วนที่ 1 (ต้องตรงกับกฎฝั่งหน้าเว็บ)
+  //   - hasAction ต้องเป็น "มี" หรือ "ไม่มี"
+  //   - keepStatus ต้องเป็นหนึ่งในตัวเลือกที่กำหนด
+  //   - hasAction = "ไม่มี"                        -> problems ต้องไม่ว่าง
+  //   - keepStatus = "ควรปรับปรุง/แก้ไข" | "ไม่ควรคงไว้" -> suggestion ต้องไม่ว่าง
+  const ALLOWED_HAS_ACTION = ['มี', 'ไม่มี'];
+  const ALLOWED_KEEP_STATUS = ['ควรคงไว้', 'ควรปรับปรุง/แก้ไข', 'ไม่ควรคงไว้'];
+  const KEEP_STATUS_REQUIRE_SUGGESTION = ['ควรปรับปรุง/แก้ไข', 'ไม่ควรคงไว้'];
+
+  for (let i = 0; i < responses.length; i++) {
+    const r = responses[i] || {};
+    const label = 'รายการที่ ' + (i + 1);
+
+    if (ALLOWED_HAS_ACTION.indexOf(r.hasAction) === -1) {
+      return c.json({ error: label + ': ค่า "การดำเนินการ" ไม่ถูกต้อง' }, 400);
+    }
+
+    if (ALLOWED_KEEP_STATUS.indexOf(r.keepStatus) === -1) {
+      return c.json({ error: label + ': ค่า "ความเห็นต่อความเหมาะสมของภารกิจนี้" ไม่ถูกต้อง' }, 400);
+    }
+
+    if (r.hasAction === 'ไม่มี' && !String(r.problems || '').trim()) {
+      return c.json({ error: label + ': เลือก "ไม่มี" ต้องระบุปัญหา/อุปสรรค' }, 400);
+    }
+
+    if (KEEP_STATUS_REQUIRE_SUGGESTION.indexOf(r.keepStatus) !== -1 && !String(r.suggestion || '').trim()) {
+      return c.json({ error: label + ': ต้องระบุข้อเสนอแนะเพิ่มเติมเมื่อเลือก "' + r.keepStatus + '"' }, 400);
+    }
+  }
+
   if (Array.isArray(proposals)) {
     for (const p of proposals) {
     const hasContent = !!p.content?.trim();
@@ -988,7 +1138,7 @@ app.get('/admin/view/:id', async (c) => {
     html += `<div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
       <div class="font-semibold text-slate-800 mb-3">${m.item_order}. ${escapeHtml(m.content)}</div>
       <div class="grid grid-cols-2 gap-4 text-sm bg-blue-50/50 p-3 rounded-lg mb-3">
-        <div><strong>หน่วยงานมีการดำเนินงานตามภารกิจนี้หรือไม่:</strong> <span class="${r.has_action === 'มี' ? 'text-emerald-600' : 'text-rose-600'} font-bold">${r.has_action || '-'}</span></div>
+        <div><strong>ที่ผ่านมา หน่วยงานมีการดำเนินการตามภารกิจนี้หรือไม่:</strong> <span class="${r.has_action === 'มี' ? 'text-emerald-600' : 'text-rose-600'} font-bold">${r.has_action || '-'}</span></div>
         <div><strong>ความเห็น:</strong> <span class="font-bold text-blue-700">${r.keep_status || '-'}</span></div>
       </div>
       <div class="grid grid-cols-2 gap-4 text-sm">
@@ -1034,7 +1184,7 @@ app.get('/api/export', async (c) => {
   `;
   const { results: resultsPart1 } = await c.env.DB.prepare(queryPart1).all();
 
-  const headersPart1 = ['รหัสสำนัก', 'ชื่อสำนัก', 'สถานะ', 'ชื่อผู้ตอบ', 'ตำแหน่ง', 'เบอร์โทรศัพท์', 'วันที่ส่ง', 'ข้อที่', 'หน้าที่และอำนาจตามประกาศ', 'หน่วยงานมีการดำเนินงานตามภารกิจนี้หรือไม่', 'ปัญหา/อุปสรรค', 'ความเห็นต่อความเหมาะสมของภารกิจนี้', 'ข้อเสนอแนะเพิ่มเติม'];
+  const headersPart1 = ['รหัสสำนัก', 'ชื่อสำนัก', 'สถานะ', 'ชื่อผู้ตอบ', 'ตำแหน่ง', 'เบอร์โทรศัพท์', 'วันที่ส่ง', 'ข้อที่', 'หน้าที่และอำนาจตามประกาศ', 'ที่ผ่านมา หน่วยงานมีการดำเนินการตามภารกิจนี้หรือไม่', 'ปัญหา/อุปสรรค', 'ความเห็นต่อความเหมาะสมของภารกิจนี้', 'ข้อเสนอแนะเพิ่มเติม'];
   const dataPart1: any[][] = [headersPart1];
   for (const row of (resultsPart1 || [])) {
     dataPart1.push([
