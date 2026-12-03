@@ -807,6 +807,17 @@ app.get('/admin', (c) => {
     let adminList = [];
     let currentFilter = 'all';
 
+    // ป้องกัน Stored XSS: ข้อมูลจาก DB ถูกนำไปต่อเป็น HTML แล้วใส่ innerHTML
+    function esc(v) {
+      if (v === null || v === undefined) return '';
+      return String(v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     const adminTableBody = document.getElementById('adminTableBody');
     const adminSearchInput = document.getElementById('adminSearchInput');
     const filterButtons = document.querySelectorAll('.btn-filter');
@@ -857,7 +868,7 @@ app.get('/admin', (c) => {
           : '<span class="px-2.5 py-1 bg-slate-100 text-slate-500 rounded-full font-bold text-xs">ยังไม่ส่ง</span>';
 
         const respondentHtml = isSubmitted 
-          ? '<div class="text-xs text-slate-500 mb-0.5">' + (d.submitted_at || '-') + '</div><div class="text-slate-800 font-semibold">' + (d.respondent_name || '-') + '</div>'
+          ? '<div class="text-xs text-slate-500 mb-0.5">' + esc(d.submitted_at || '-') + '</div><div class="text-slate-800 font-semibold">' + esc(d.respondent_name || '-') + '</div>'
           : '<span class="text-slate-400">-</span>';
 
         const actionHtml = isSubmitted
@@ -869,7 +880,7 @@ app.get('/admin', (c) => {
 
         tr.innerHTML = 
           '<td class="p-4 text-center font-mono font-bold text-slate-500">' + d.id + '</td>' +
-          '<td class="p-4 font-bold text-slate-800">' + d.name + '</td>' +
+          '<td class="p-4 font-bold text-slate-800">' + esc(d.name) + '</td>' +
           '<td class="p-4 text-center">' + badgeHtml + '</td>' +
           '<td class="p-4">' + respondentHtml + '</td>' +
           '<td class="p-4 text-center">' + actionHtml + '</td>';
